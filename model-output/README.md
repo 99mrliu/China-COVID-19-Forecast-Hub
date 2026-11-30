@@ -16,7 +16,7 @@ This directory contains forecast submissions for the **China Infectious Disease 
 - [Hub Ensemble](#hub-ensemble)
 - [Validation](#validation)
 - [Weekly Schedule](#weekly-schedule)
-- [Late Submission Policy](#late-submission-policy)
+- [Submission window](#submission-window)
 
 ## How to Submit
 
@@ -363,19 +363,20 @@ If everything is correct, you should see output like:
 
 | Day | Event |
 |-----|-------|
+| **Previous Friday 00:00 CST** | **Submission window opens** |
 | **Monday** | **Reference date** (start of the surveillance week) |
 | Monday – Wednesday | Forecast development period |
-| **Wednesday 23:59 CST** | **Submission deadline** |
+| **Wednesday 23:59 CST** | **Submission window closes** |
 | Thursday 09:00 CST | Ensemble generation and evaluation |
-| Friday | Target data sync from [cn_cdc_dashboard](https://github.com/dailypartita/cn_cdc_dashboard); new rounds open as observations arrive |
+| Friday | Target data sync from [cn_cdc_dashboard](https://github.com/dailypartita/cn_cdc_dashboard) |
 
-## Late Submission Policy
+## Submission window
 
-Forecasts are expected before **Wednesday 23:59 Beijing Time** each week; only submissions merged before the deadline are eligible for that week's ensemble and evaluation.
+`hubValidations` checks the current time in `Asia/Shanghai` against `submissions_due` in `hub-config/tasks.json`. For a Monday `reference_date`, that is the previous Friday 00:00 through Wednesday 23:59:59 (`start: -3`, `end: 2`). Thursday is outside the window: the previous surveillance week is published then, and horizon -1 of the round being submitted would no longer be a forecast.
 
-Automated validation itself does not hard-block a late file, so back-filling historical rounds is technically possible. Please open a separate pull request for back-fill and say so in the description, so it is not mistaken for a current-round submission.
+Weekly and monthly targets share one round, so a dengue `reference_date` on the 1st of a month uses the same offsets. Reference date 2026-12-01 is open from 2026-11-28 through 2026-12-03.
 
-If you need to update a forecast after submission but before the deadline, submit a new pull request with the corrected file. Only the most recent valid submission before the deadline will be used.
+Only a file merged inside the window is eligible for that round's ensemble and evaluation. A file submitted later fails `validate_submission_time`. To correct a forecast, open a new pull request before the window closes. The latest valid file merged inside the window is the one that counts.
 
 ## Support
 

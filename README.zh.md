@@ -116,7 +116,7 @@ China-Infectious-Disease-Forecast-Hub/
 
 1. 将 CSV 文件放入 `model-output/<team_abbr>-<model_abbr>/`
 2. 按 [模型输出指南（中文）](model-output/README.zh.md) 填写格式与分位数要求（完整英文说明：[English](model-output/README.md)）
-3. 在**每周三 23:59（北京时间）**前提交 Pull Request
+3. 在提交窗口内合并 Pull Request。周度参考日（周一）的窗口是**上周五 00:00 至本周三 23:59**（北京时间）。周四及以后会被校验拒绝，因为上一监测周的观测通常已在周四公布。登革热以每月 1 日为参考日，使用同一组相对天数。
 4. 校验前请将 PR 分支与 `main` 最新代码同步
 
 ### 更新目标数据

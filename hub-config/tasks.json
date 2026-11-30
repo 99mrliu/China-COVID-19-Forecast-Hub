@@ -3448,8 +3448,8 @@
             ],
             "submissions_due": {
                 "relative_to": "reference_date",
-                "start": -360,
-                "end": 360
+                "start": -3,
+                "end": 2
             }
         }
     ],

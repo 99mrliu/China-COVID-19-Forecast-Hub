@@ -33,7 +33,7 @@ Defines the modeling tasks, including:
 - **Modeling tasks**: two task blocks within the shared round —
   - weekly — `wk inc covid prop ili` (SARS-CoV-2 positivity among outpatient ILI cases, China CDC sentinel surveillance) and `wk inc flu prop ili` (CNIC national laboratory positivity of ILI specimens; [weekly influenza surveillance report](https://ivdc.chinacdc.cn/cnic/zyzx/lgzb/)), horizons -5 to 6 weeks, reference dates on Mondays from 2009-09-07
   - monthly — `mo inc dengue cases` (reported dengue cases), horizons -5 to 3 months, reference dates on the 1st of each month from 2024-01-01 (the shared round list also contains the weekly Mondays)
-- **Submission window**: Broad window (±360 days relative to reference date)
+- **Submission window**: `start: -3`, `end: 2` relative to `reference_date` (previous Friday 00:00 through Wednesday 23:59:59, Asia/Shanghai). Weekly and monthly targets share this round, so dengue month-start rounds use the same offsets. The window closes before the Thursday surveillance release.
 
 ## `target-data.json`
 
