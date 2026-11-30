@@ -16,7 +16,7 @@
 
 ### 预测目标
 
-所有目标共享同一个动态轮次（round ID = `reference_date`），其下定义两个建模任务：
+轮次 ID 都是 `reference_date`。周度目标和一个登革热任务放在第 0 轮，日期只有周一。不是周一的登革热每月 1 日放在第 1 轮，提交窗口更长。
 
 **周度呼吸道目标**
 
@@ -61,7 +61,8 @@
 | CDC 哨点监测报告发布（新冠） | 每周（通常周三） |
 | 国家流感中心流感周报 | 每周 |
 | 目标数据同步 | 通过 `target-data/update_from_cncdc.py` 从 [cn_cdc_dashboard](https://github.com/dailypartita/cn_cdc_dashboard) 更新（已自动化：`sync-target-data.yaml`） |
-| 模型预测提交截止 | 每周三 23:59（北京时间） |
+| 周度预测提交截止 | 每周三 23:59（北京时间） |
+| 登革热预测提交截止 | 参考月 4 日 23:59（北京时间）。窗口在 1 日的前 14 天打开。1 日恰好是周一时，用周度截止。 |
 | Dashboard 数据更新 | 每周四 17:33 UTC（自动） |
 
 监测数据来源：新冠来自中国疾控中心[《全国急性呼吸道传染病哨点监测情况》](https://www.chinacdc.cn/jksj/jksj04_14275/)（门急诊 ILI 核酸阳性率），流感来自[国家流感中心每周流感监测报告](https://ivdc.chinacdc.cn/cnic/zyzx/lgzb/)（全国流感监测网络 ILI 标本实验室阳性率），登革热来自中国疾控中心[《法定传染病疫情概况》](https://www.chinacdc.cn/jksj/jksj01/)。结构化数据库：[cn_cdc_dashboard](https://github.com/dailypartita/cn_cdc_dashboard)。
@@ -116,7 +117,7 @@ China-Infectious-Disease-Forecast-Hub/
 
 1. 将 CSV 文件放入 `model-output/<team_abbr>-<model_abbr>/`
 2. 按 [模型输出指南（中文）](model-output/README.zh.md) 填写格式与分位数要求（完整英文说明：[English](model-output/README.md)）
-3. 在提交窗口内合并 Pull Request。周度参考日（周一）的窗口是**上周五 00:00 至本周三 23:59**（北京时间）。周四及以后会被校验拒绝，因为上一监测周的观测通常已在周四公布。登革热以每月 1 日为参考日，使用同一组相对天数。
+3. 在提交窗口内合并 Pull Request。周度参考日（周一）的窗口是**上周五 00:00 至本周三 23:59**（北京时间）。周四及以后会被校验拒绝，因为上一监测周的观测通常已在周四公布。登革热参考日是每月 1 日；这一天不是周一时，窗口是**1 日前 14 天 00:00 至当月 4 日 23:59**。法定传染病月报最早在次月 5 日公布，所以 4 日截止时上月病例还不是官方数字。1 日恰好是周一时，这一天仍用周度窗口。
 4. 校验前请将 PR 分支与 `main` 最新代码同步
 
 ### 更新目标数据

@@ -372,9 +372,11 @@ If everything is correct, you should see output like:
 
 ## Submission window
 
-`hubValidations` checks the current time in `Asia/Shanghai` against `submissions_due` in `hub-config/tasks.json`. For a Monday `reference_date`, that is the previous Friday 00:00 through Wednesday 23:59:59 (`start: -3`, `end: 2`). Thursday is outside the window: the previous surveillance week is published then, and horizon -1 of the round being submitted would no longer be a forecast.
+`hubValidations` checks the current time in `Asia/Shanghai` against the `submissions_due` of the round that contains that `reference_date`.
 
-Weekly and monthly targets share one round, so a dengue `reference_date` on the 1st of a month uses the same offsets. Reference date 2026-12-01 is open from 2026-11-28 through 2026-12-03.
+For a Monday `reference_date`, the window is the previous Friday 00:00 through Wednesday 23:59:59 (`start: -3`, `end: 2`). Thursday is outside the window: the previous surveillance week is published then, and horizon -1 of the round being submitted would no longer be a forecast. This includes a dengue file whose reference date is a Monday (the 1st sometimes falls on Monday, for example 2026-06-01). That date cannot have a second window, or a weekly file for the same Monday would still be accepted on Thursday.
+
+For any other dengue `reference_date` (the 1st of the month), the window opens 14 days earlier and closes at 23:59:59 on the 4th (`start: -14`, `end: 3`). Across the 34 national notifiable reports for 2024-01 through 2026-10, the earliest publication day in the following month was the 5th, and the median was the 13th. Closing on the 4th keeps horizon -1 (the previous month's case count) unpublished. Reference date 2026-12-01 is open from 2026-11-17 through 2026-12-04.
 
 Only a file merged inside the window is eligible for that round's ensemble and evaluation. A file submitted later fails `validate_submission_time`. To correct a forecast, open a new pull request before the window closes. The latest valid file merged inside the window is the one that counts.
 
