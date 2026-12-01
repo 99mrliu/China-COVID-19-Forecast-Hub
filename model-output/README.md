@@ -281,13 +281,14 @@ Membership and weighting rules:
 - Weights live in [`ensemble/weights.json`](../ensemble/weights.json) and are **relative**. They are renormalised over the models that actually contributed to each horizon, so a missing submission does not drag the ensemble down. Setting a model's weight to `0` excludes it while keeping a record of the decision.
 - A model is dropped from a horizon if it did not supply all 23 required quantile levels for it.
 - A horizon is only written when at least `min_models` (default 2) members contributed.
+- Only the weekly targets in round 0 are included (`wk inc covid prop ili` and `wk inc flu prop ili`). Dengue rows are ignored, including when the 1st is a Monday and both are in one file.
 
 The ensemble is currently an **equal-weight mean**; weights will later be set from each model's WIS over a recent evaluation window.
 
 Rebuild it with:
 
 ```bash
-# latest configured round
+# latest weekly round whose window has closed (not the last date in tasks.json)
 python3 ensemble/build_ensemble.py
 
 # a specific round, or every round, without writing anything
