@@ -9,6 +9,7 @@ Metrics per horizon (and pooled):
 
 Usage:
   python3 score_backtest.py --forecast <csv> --target-data <csv> [--output <json>]
+  python3 score_backtest.py --target "mo inc dengue cases" ...  # monthly counts
 """
 from __future__ import annotations
 
@@ -54,6 +55,10 @@ def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--forecast", required=True)
     p.add_argument("--target-data", required=True)
+    p.add_argument("--target", default=TARGET,
+                   help="Hub target id to score against "
+                        "(default: weekly COVID positivity; "
+                        "use 'mo inc dengue cases' for dengue)")
     p.add_argument("--output", default=None)
     p.add_argument("--summary", default=None,
                    help="Optional forecast-summary JSON from the same run: "
@@ -64,7 +69,7 @@ def main() -> int:
 
     fc = pd.read_csv(args.forecast, parse_dates=["target_end_date"])
     td = pd.read_csv(args.target_data, parse_dates=["target_end_date"])
-    actual = (td[td["target"] == TARGET]
+    actual = (td[td["target"] == args.target]
               .set_index("target_end_date")["observation"])
 
     rows = []
@@ -100,9 +105,9 @@ def main() -> int:
             last = float(json.loads(Path(args.summary).read_text())
                          ["last_observed_value"])
             flat_mae = float((df["actual"] - last).abs().mean())
-            print(f"Flat baseline (carry forward {last}%): "
+            print(f"Flat baseline (carry forward {last}): "
                   f"MAE={flat_mae:.2f} -- Mantis beats it by "
-                  f"{flat_mae - df['abs_error'].mean():+.2f} points "
+                  f"{flat_mae - df['abs_error'].mean():+.2f} "
                   f"on the median")
     if args.output:
         out = {"rows": rows,
