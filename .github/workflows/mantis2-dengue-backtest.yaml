@@ -1,0 +1,124 @@
+# Mantis 2 dengue backtest -- TEST VERSION, DO NOT SUBMIT ANYTHING
+#
+# Purpose: measure whether Mantis 2 can forecast the Hub's monthly
+# dengue target (`mo inc dengue cases`) before anyone considers
+# submitting dengue forecasts. The user approved running this
+# backtest on 2026-12-02 with an explicit "do not submit".
+#
+# Protocol (mirrors the COVID weekly backtests):
+#   - 5 fixed monthly origins, each truncated with --as-of-date =
+#     reference_date - 2 months (the monthly publication lag: at a
+#     1st-of-month reference, the latest published month is about
+#     two months back), so no future information leaks in.
+#   - Origins cover peak (Aug/Jul), rise (Jun/May) and decline
+#     (Sep) seasons; all have actuals through horizon +3 months.
+#   - Each origin is scored with scripts/score_backtest.py
+#     (--target "mo inc dengue cases"): per-horizon actual/median/
+#     abs error, WIS, 50%/90% coverage, pooled MAE/WIS, and a flat
+#     carry-forward baseline from the run summary.
+#
+# Known concern being tested: Mantis 2's seasonal clock assumes
+# weekly steps (52/year); monthly steps (12/year) misalign it.
+# Dengue is strongly seasonal, so this backtest is the gate.
+#
+# What it does NOT do: no push, no PR, no commit. Results are only
+# uploaded as a workflow artifact for the user to review.
+#
+name: Mantis 2 dengue backtest (manual test only)
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read  # test version: read-only, no push / no PR
+
+jobs:
+  backtest:
+    runs-on: ubuntu-24.04  # 4 vCPU, 16 GB RAM, 14 GB SSD
+    timeout-minutes: 180
+    steps:
+      - name: Check out this fork
+        uses: actions/checkout@v5
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: scripts/requirements.txt
+
+      - name: Cache Mantis 2 checkpoint
+        id: cache-weights
+        uses: actions/cache@v4
+        with:
+          path: models/mantis2
+          key: mantis-weights-v2
+          restore-keys: |
+            mantis-weights-v2-
+
+      - name: Install torch (CPU only) + Mantis 2 deps
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+          python -m pip install -r scripts/requirements.txt
+          python -m pip install "mantis[v2] @ git+https://github.com/carsondudley1/Mantis.git@mantis-v2.0.0"
+
+      - name: Download Mantis 2 checkpoint (only on cache miss)
+        if: steps.cache-weights.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p models/mantis2
+          release_url="https://github.com/carsondudley1/Mantis/releases/download/mantis-v2.0.0"
+          curl -fL "$release_url/config.json" -o models/mantis2/config.json
+          curl -fL "$release_url/model.safetensors" -o models/mantis2/model.safetensors
+          ls -lh models/mantis2/
+
+      - name: Clone Mantis 2 code (not vendored in the fork)
+        run: |
+          git clone --depth 1 --branch mantis-2-release https://github.com/carsondudley1/Mantis.git mantis2
+          ls mantis2/mantis/v2/
+
+      - name: Fetch latest Hub target data from upstream
+        run: |
+          mkdir -p target-data
+          curl -sL -o target-data/time-series.csv \
+            https://raw.githubusercontent.com/dailypartita/China-Infectious-Disease-Forecast-Hub/main/target-data/time-series.csv
+          python3 -c "
+          import pandas as pd
+          df = pd.read_csv('target-data/time-series.csv', parse_dates=['target_end_date'])
+          g = df[df['target'] == 'mo inc dengue cases'].sort_values('target_end_date')
+          print(f\"Dengue months: {len(g)}, last: {g['target_end_date'].max().date()} = {g['observation'].iloc[-1]} cases\")
+          "
+
+      - name: Run 5 backtest origins and score each
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: |
+          mkdir -p backtest-dengue
+          # origin:as_of pairs (as_of = reference - 2 months, the
+          # monthly publication lag; input ends at as_of)
+          for pair in "2024-08-01:2024-06-01" "2025-06-01:2025-04-01" "2025-09-01:2025-07-01" "2026-05-01:2026-03-01" "2026-07-01:2026-05-01"; do
+            ref="${pair%%:*}"
+            asof="${pair##*:}"
+            echo "===== Origin $ref (as-of $asof) ====="
+            python3 scripts/run_mantis2_dengue.py \
+              --target-data target-data/time-series.csv \
+              --reference-date "$ref" \
+              --as-of-date "$asof" \
+              --checkpoint-dir models/mantis2 \
+              --mantis-dir mantis2 \
+              --output "backtest-dengue/${ref}-GZNL-Mantis2-dengue.csv" \
+              --summary "backtest-dengue/summary-${ref}.json"
+            python3 scripts/score_backtest.py \
+              --target "mo inc dengue cases" \
+              --forecast "backtest-dengue/${ref}-GZNL-Mantis2-dengue.csv" \
+              --target-data target-data/time-series.csv \
+              --summary "backtest-dengue/summary-${ref}.json" \
+              --output "backtest-dengue/score-${ref}.json" | tee "backtest-dengue/score-${ref}.txt"
+          done
+
+      - name: Upload backtest results as artifact (for review only)
+        uses: actions/upload-artifact@v4
+        with:
+          name: mantis2-dengue-backtest
+          path: backtest-dengue/
+          retention-days: 30
