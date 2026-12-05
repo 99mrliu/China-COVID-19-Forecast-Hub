@@ -17,12 +17,15 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Dict, Iterable, List, Tuple
+from zoneinfo import ZoneInfo
 
 import yaml
 
 HUB_ROOT = Path(__file__).resolve().parent.parent
 ENSEMBLE_DIR = Path(__file__).resolve().parent
 TASKS_PATH = HUB_ROOT / "hub-config" / "tasks.json"
+ADMIN_PATH = HUB_ROOT / "hub-config" / "admin.json"
+SHANGHAI = ZoneInfo("Asia/Shanghai")
 METADATA_DIR = HUB_ROOT / "model-metadata"
 MODEL_OUTPUT_DIR = HUB_ROOT / "model-output"
 WEIGHTS_PATH = ENSEMBLE_DIR / "weights.json"
@@ -60,6 +63,11 @@ class RoundConfig:
 
         self.reference_dates: List[str] = sorted(self._values(task_ids["reference_date"]))
         self.target_end_dates = set(self._values(task_ids["target_end_date"]))
+        self.targets = {item["target_id"] for item in model_task["target_metadata"]}
+        due = tasks["rounds"][0].get("submissions_due") or {}
+        if due.get("relative_to") != "reference_date" or "end" not in due:
+            raise SystemExit("第 0 轮 submissions_due 必须相对 reference_date 给出 end")
+        self.due_end = int(due["end"])
         self.required_quantiles: List[QLevel] = [qkey(q) for q in quantile["required"]]
         # Preserve the config's own textual form so output matches other models.
         self.quantile_labels: Dict[QLevel, str] = {
@@ -136,6 +144,8 @@ def read_member_round(
             if row.get("output_type") != OUTPUT_TYPE:
                 continue
             if row.get("reference_date") != reference_date:
+                continue
+            if row.get("target") not in cfg.targets:
                 continue
             key: TaskKey = (row["target"], row["location"], int(row["horizon"]))
             forecasts[key][qkey(row["output_type_id"])] = float(row["value"])
@@ -236,7 +246,54 @@ def write_round(reference_date: str, rows: List[dict]) -> Path:
     return path
 
 
-def resolve_reference_dates(args: argparse.Namespace, cfg: RoundConfig) -> List[str]:
+def hub_timezone() -> ZoneInfo:
+    if ADMIN_PATH.exists():
+        admin = json.loads(ADMIN_PATH.read_text(encoding="utf-8"))
+        name = (admin.get("timezone") or "Asia/Shanghai").strip()
+        return ZoneInfo(name)
+    return SHANGHAI
+
+
+def as_hub_time(now: datetime | None = None) -> datetime:
+    zone = hub_timezone()
+    if now is None:
+        return datetime.now(zone)
+    if now.tzinfo is None:
+        return now.replace(tzinfo=zone)
+    return now.astimezone(zone)
+
+
+def window_end(reference_date: str, due_end: int, zone: ZoneInfo | None = None) -> datetime:
+    """Inclusive end of a weekly window: reference_date + due_end at 23:59:59."""
+    zone = zone or hub_timezone()
+    year, month, day = (int(part) for part in reference_date.split("-"))
+    start = datetime(year, month, day, tzinfo=zone)
+    return start + timedelta(days=due_end, hours=23, minutes=59, seconds=59)
+
+
+def latest_closed_reference(
+    reference_dates: List[str], due_end: int, now: datetime | None = None
+) -> str:
+    """Latest weekly reference date whose submission window has fully closed.
+
+    The Thursday job runs after Wednesday 23:59:59. With due_end 2, that is the
+    Monday of the week that just closed, not the last Monday configured in tasks.json.
+    """
+    current = as_hub_time(now)
+    zone = current.tzinfo if isinstance(current.tzinfo, ZoneInfo) else SHANGHAI
+    closed = [
+        ref
+        for ref in reference_dates
+        if current > window_end(ref, due_end, zone)
+    ]
+    if not closed:
+        raise SystemExit("没有已经关闭的周度轮次，未生成集成")
+    return closed[-1]
+
+
+def resolve_reference_dates(
+    args: argparse.Namespace, cfg: RoundConfig, now: datetime | None = None
+) -> List[str]:
     if args.all_rounds:
         return cfg.reference_dates
     if args.reference_date:
@@ -246,7 +303,7 @@ def resolve_reference_dates(args: argparse.Namespace, cfg: RoundConfig) -> List[
                 f"参考日期不在 hub-config/tasks.json 的轮次中: {', '.join(unknown)}"
             )
         return list(args.reference_date)
-    return [cfg.reference_dates[-1]]
+    return [latest_closed_reference(cfg.reference_dates, cfg.due_end, now)]
 
 
 def main(argv: Iterable[str] | None = None) -> int:
@@ -255,12 +312,18 @@ def main(argv: Iterable[str] | None = None) -> int:
         "--reference-date",
         action="append",
         metavar="YYYY-MM-DD",
-        help="Round to build; repeatable. Defaults to the latest configured round.",
+        help=(
+            "Round to build; repeatable. Defaults to the latest weekly round "
+            "whose window has closed (through 23:59:59 on reference_date + end)."
+        ),
     )
     parser.add_argument(
         "--all-rounds",
         action="store_true",
-        help="Rebuild every configured round that has enough member submissions.",
+        help=(
+            "Rebuild every configured weekly round that has enough member submissions. "
+            "Historical backfill; the Thursday schedule does not use this."
+        ),
     )
     parser.add_argument(
         "--weights",
