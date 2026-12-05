@@ -16,7 +16,7 @@ Collaborative forecasting hub built on the [Hubverse](https://hubverse.io/) fram
 
 ### Forecast Targets
 
-All targets share a single dynamic round (round ID = `reference_date`) and are defined as two modeling tasks within it:
+Round IDs are `reference_date`. Weekly targets and a dengue task share round 0, whose dates are Mondays. Dengue month-starts that are not Mondays are round 1, with a longer submission window.
 
 **Weekly respiratory targets**
 
@@ -61,7 +61,8 @@ See the [Dashboard Evaluation page](https://dailypartita.github.io/China-Infecti
 | CDC sentinel report (COVID) | Weekly (typically Wednesday) |
 | CNIC influenza surveillance report | Weekly |
 | Target data sync | From [cn_cdc_dashboard](https://github.com/dailypartita/cn_cdc_dashboard) via `target-data/update_from_cncdc.py` (automated: `sync-target-data.yaml`) |
-| Forecast submission deadline | Wednesday 23:59 Beijing time |
+| Weekly forecast deadline | Wednesday 23:59 Beijing time |
+| Dengue forecast deadline | 4th of the month, 23:59 Beijing time. The window opens 14 days before the 1st. A 1st that is a Monday uses the weekly deadline. |
 | Dashboard data refresh | Thursday 17:33 UTC (automated) |
 
 Target data: COVID from [China CDC sentinel surveillance](https://www.chinacdc.cn/jksj/jksj04_14275/) (weekly outpatient ILI nucleic-acid positivity), influenza from the [China National Influenza Center weekly influenza surveillance report](https://ivdc.chinacdc.cn/cnic/zyzx/lgzb/) (national laboratory positivity of ILI specimens), and dengue from [China CDC notifiable disease reports](https://www.chinacdc.cn/jksj/jksj01/). Structured data source: [cn_cdc_dashboard](https://github.com/dailypartita/cn_cdc_dashboard).
@@ -116,7 +117,7 @@ China-Infectious-Disease-Forecast-Hub/
 
 1. Place CSV files in `model-output/<team_abbr>-<model_abbr>/`
 2. Follow the [model output guide](model-output/README.md) for format and quantile requirements
-3. Submit a pull request before **Wednesday 23:59 Beijing time**
+3. Merge the pull request inside the submission window. For a Monday `reference_date`, that is **the previous Friday 00:00 through Wednesday 23:59** Beijing time. For a dengue month-start that is not a Monday, it is **14 days before the 1st through the 4th 23:59**. Thursday files for a weekly round are rejected, because the previous surveillance week is published then.
 4. Ensure the PR branch is up to date with `main` before validation runs
 
 ### Update target data
