@@ -111,10 +111,29 @@ def parse_args() -> argparse.Namespace:
     return p.parse_args()
 
 
+def _snap_to_monday(d: date) -> date:
+    """Nearest Monday. Hub weeks sit on a Monday grid, but upstream
+    occasionally records a week off-grid (e.g. 2026-11-29, a Sunday,
+    for the week of 2026-11-30); snapping keeps the forecast steps
+    aligned with reference_date so horizons stay whole weeks."""
+    wd = d.weekday()
+    if wd == 0:
+        return d
+    return d - timedelta(days=wd) if wd <= 3 else d + timedelta(days=7 - wd)
+
+
 def load_covid_series(path: str) -> pd.DataFrame:
     df = pd.read_csv(path, parse_dates=["target_end_date"])
     g = df[df["target"] == TARGET].copy()
-    g = g.sort_values("target_end_date").drop_duplicates("target_end_date")
+    snapped = g["target_end_date"].dt.date.map(_snap_to_monday)
+    off_grid = [(str(a.date()), str(b)) for a, b in
+                zip(g["target_end_date"], snapped) if a.date() != b]
+    if off_grid:
+        print(f"WARNING: snapped off-grid week dates to Mondays: {off_grid}",
+              file=sys.stderr)
+    g["target_end_date"] = pd.to_datetime(snapped)
+    g = g.sort_values("target_end_date").drop_duplicates(
+        "target_end_date", keep="last")
     if len(g) < INPUT_WINDOW:
         raise ValueError(
             f"COVID series has only {len(g)} weeks, Mantis needs {INPUT_WINDOW}"
