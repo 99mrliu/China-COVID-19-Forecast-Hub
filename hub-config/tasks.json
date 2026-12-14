@@ -1991,6 +1991,7 @@
                                 "min_samples_per_task": 200,
                                 "max_samples_per_task": 200,
                                 "compound_taskid_set": [
+                                    "reference_date",
                                     "location"
                                 ]
                             },
@@ -3345,6 +3346,7 @@
                                 "min_samples_per_task": 200,
                                 "max_samples_per_task": 200,
                                 "compound_taskid_set": [
+                                    "reference_date",
                                     "location"
                                 ]
                             },
@@ -3789,6 +3791,7 @@
                                 "min_samples_per_task": 200,
                                 "max_samples_per_task": 200,
                                 "compound_taskid_set": [
+                                    "reference_date",
                                     "location"
                                 ]
                             },
