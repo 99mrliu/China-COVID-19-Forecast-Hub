@@ -25,15 +25,17 @@ Defines global hub settings that should remain stable throughout the hub's opera
 
 Defines the modeling tasks, including:
 
-- **Round ID**: Derived from `reference_date` (a single dynamic round shared by all targets)
+- **Round ID**: Derived from `reference_date`. Round 0 is every Monday. Round 1 is dengue month-starts from 2024-01-01 that are not Mondays.
 - **Task IDs**: `reference_date`, `location`, `horizon`, `target_end_date`, `target`
 - **Output types**:
   - `quantile` — 23 required quantile levels from 0.01 to 0.99
   - `sample` — 200 samples per task (optional)
-- **Modeling tasks**: two task blocks within the shared round —
+- **Modeling tasks**: round 0 has both blocks; round 1 repeats the monthly block with its own reference dates —
   - weekly — `wk inc covid prop ili` (SARS-CoV-2 positivity among outpatient ILI cases, China CDC sentinel surveillance) and `wk inc flu prop ili` (CNIC national laboratory positivity of ILI specimens; [weekly influenza surveillance report](https://ivdc.chinacdc.cn/cnic/zyzx/lgzb/)), horizons -5 to 6 weeks, reference dates on Mondays from 2009-09-07
-  - monthly — `mo inc dengue cases` (reported dengue cases), horizons -5 to 3 months, reference dates on the 1st of each month from 2024-01-01 (the shared round list also contains the weekly Mondays)
-- **Submission window**: Broad window (±360 days relative to reference date)
+  - monthly — `mo inc dengue cases` (reported dengue cases), horizons -5 to 3 months, reference dates on the 1st of each month from 2024-01-01. The same task is also listed in round 0 with the Monday reference dates, so the dashboard still sees dengue in round 0. A 1st that is a Monday is only in round 0.
+- **Submission windows** (relative to `reference_date`, Asia/Shanghai, through 23:59:59 on the end date):
+  - Round 0: `start: -3`, `end: 2` (previous Friday 00:00 through Wednesday). Closes before the Thursday surveillance release.
+  - Round 1: `start: -14`, `end: 3` (14 days before the 1st through the 4th). The national notifiable report for the previous month has, from 2024-01 through 2026-10, been published on the 5th at the earliest, so horizon -1 is still unpublished when the window closes.
 
 ## `target-data.json`
 

@@ -1,0 +1,15 @@
+team_name: "Yimuu"
+team_abbr: "YIMUU"
+model_name: "Flu Diff-QGBM: Difference-Target Quantile GBM"
+model_abbr: "FluDiffQGBM"
+model_contributors:
+  - name: "Yimuu"
+    affiliation: "Independent"
+    email: "yimoo12138@gmail.com"
+license: "CC-BY-4.0"
+designated_model: false
+data_inputs: "CNIC weekly national influenza surveillance network ILI specimen laboratory positivity rate in percentage points, as published in the China National Influenza Center weekly reports and provided in this hub's target-data/time-series.csv (target wk inc flu prop ili, location CN; last observation 2026-11-23). No external or exogenous data are used."
+methods: "Direct multi-horizon quantile gradient boosting on logit-transformed weekly positivity, with lag/rolling/seasonal features and a difference target to remove level drift."
+methods_long: "The target is the CNIC weekly national ILI specimen laboratory positivity rate in percentage points on a 0-100 scale, location CN. The series is smoothed with a 3-week window and logit-transformed. Features are weekly lags 1, 2, 3, 4, 6, 8, 12, 26 and 52, 4- and 8-week rolling means, the first difference, and yearly Fourier terms for the known target week. For each of the 23 hub quantile levels and each step from the last observed week through horizon +6, a separate shallow LightGBM quantile regressor is trained (num_leaves 4, 100 trees, learning rate 0.05, subsample and colsample 0.8) and outputs the target week directly, without recursive roll-out. The target is the difference z(t+h) - z(t), added back to the last observed value after prediction so that the non-stationary level does not have to be extrapolated; the model already sees only observations at or before the forecast origin, so the two-week reporting lag of the source is respected. Five random seeds are averaged to reduce subsampling variance. The median is anchored 15 percent toward the last observed value. Output quantiles are isotonic-sorted to prevent crossing and clipped to [0, 100]. Post-hoc interval calibration was evaluated on rolling origins and not enabled because it widened intervals and increased WIS relative to the raw quantiles; forecasts are reported as produced by the model. Rolling backtest of the same pipeline on this target is reported in the accompanying analysis, not in this metadata."
+ensemble_of_models: false
+ensemble_of_hub_models: false
