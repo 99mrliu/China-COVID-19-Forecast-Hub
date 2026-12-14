@@ -16,7 +16,7 @@ This directory contains forecast submissions for the **China Infectious Disease 
 - [Hub Ensemble](#hub-ensemble)
 - [Validation](#validation)
 - [Weekly Schedule](#weekly-schedule)
-- [Late Submission Policy](#late-submission-policy)
+- [Submission window](#submission-window)
 
 ## How to Submit
 
@@ -281,13 +281,14 @@ Membership and weighting rules:
 - Weights live in [`ensemble/weights.json`](../ensemble/weights.json) and are **relative**. They are renormalised over the models that actually contributed to each horizon, so a missing submission does not drag the ensemble down. Setting a model's weight to `0` excludes it while keeping a record of the decision.
 - A model is dropped from a horizon if it did not supply all 23 required quantile levels for it.
 - A horizon is only written when at least `min_models` (default 2) members contributed.
+- Only the weekly targets in round 0 are included (`wk inc covid prop ili` and `wk inc flu prop ili`). Dengue rows are ignored, including when the 1st is a Monday and both are in one file.
 
 The ensemble is currently an **equal-weight mean**; weights will later be set from each model's WIS over a recent evaluation window.
 
 Rebuild it with:
 
 ```bash
-# latest configured round
+# latest weekly round whose window has closed (not the last date in tasks.json)
 python3 ensemble/build_ensemble.py
 
 # a specific round, or every round, without writing anything
@@ -363,19 +364,22 @@ If everything is correct, you should see output like:
 
 | Day | Event |
 |-----|-------|
+| **Previous Friday 00:00 CST** | **Submission window opens** |
 | **Monday** | **Reference date** (start of the surveillance week) |
 | Monday – Wednesday | Forecast development period |
-| **Wednesday 23:59 CST** | **Submission deadline** |
+| **Wednesday 23:59 CST** | **Submission window closes** |
 | Thursday 09:00 CST | Ensemble generation and evaluation |
-| Friday | Target data sync from [cn_cdc_dashboard](https://github.com/dailypartita/cn_cdc_dashboard); new rounds open as observations arrive |
+| Friday | Target data sync from [cn_cdc_dashboard](https://github.com/dailypartita/cn_cdc_dashboard) |
 
-## Late Submission Policy
+## Submission window
 
-Forecasts are expected before **Wednesday 23:59 Beijing Time** each week; only submissions merged before the deadline are eligible for that week's ensemble and evaluation.
+`hubValidations` checks the current time in `Asia/Shanghai` against the `submissions_due` of the round that contains that `reference_date`.
 
-Automated validation itself does not hard-block a late file, so back-filling historical rounds is technically possible. Please open a separate pull request for back-fill and say so in the description, so it is not mistaken for a current-round submission.
+For a Monday `reference_date`, the window is the previous Friday 00:00 through Wednesday 23:59:59 (`start: -3`, `end: 2`). Thursday is outside the window: the previous surveillance week is published then, and horizon -1 of the round being submitted would no longer be a forecast. This includes a dengue file whose reference date is a Monday (the 1st sometimes falls on Monday, for example 2026-06-01). That date cannot have a second window, or a weekly file for the same Monday would still be accepted on Thursday.
 
-If you need to update a forecast after submission but before the deadline, submit a new pull request with the corrected file. Only the most recent valid submission before the deadline will be used.
+For any other dengue `reference_date` (the 1st of the month), the window opens 14 days earlier and closes at 23:59:59 on the 4th (`start: -14`, `end: 3`). Across the 34 national notifiable reports for 2024-01 through 2026-10, the earliest publication day in the following month was the 5th, and the median was the 13th. Closing on the 4th keeps horizon -1 (the previous month's case count) unpublished. Reference date 2026-12-01 is open from 2026-11-17 through 2026-12-04.
+
+Only a file merged inside the window is eligible for that round's ensemble and evaluation. A file submitted later fails `validate_submission_time`. To correct a forecast, open a new pull request before the window closes. The latest valid file merged inside the window is the one that counts.
 
 ## Support
 
