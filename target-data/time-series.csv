@@ -1,4 +1,5 @@
 target_end_date,target,location,observation
+2026-11-30,wk inc covid prop ili,CN,0.6
 2026-11-29,wk inc covid prop ili,CN,0.6
 2026-11-23,wk inc covid prop ili,CN,0.5
 2026-11-16,wk inc covid prop ili,CN,0.9
@@ -208,6 +209,11 @@ target_end_date,target,location,observation
 2022-12-19,wk inc covid prop ili,CN,59.5
 2022-12-12,wk inc covid prop ili,CN,33.2
 2022-12-05,wk inc covid prop ili,CN,9.7
+2026-11-30,wk inc flu prop ili,CN,35.1
+2026-11-23,wk inc flu prop ili,CN,27.5
+2026-11-16,wk inc flu prop ili,CN,22.3
+2026-11-09,wk inc flu prop ili,CN,16.8
+2026-11-02,wk inc flu prop ili,CN,14.9
 2026-10-26,wk inc flu prop ili,CN,12.4
 2026-10-19,wk inc flu prop ili,CN,11.8
 2026-10-12,wk inc flu prop ili,CN,12.1
