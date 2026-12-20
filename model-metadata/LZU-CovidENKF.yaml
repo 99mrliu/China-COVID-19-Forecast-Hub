@@ -1,0 +1,19 @@
+team_name: "兰州大学"
+team_abbr: "LZU"
+model_name: "新冠阳性率集合卡尔曼滤波预报"
+model_abbr: "CovidENKF"
+model_version: "v1.0.0"
+model_contributors: [
+  {
+    "name": "郝子涵",
+    "affiliation": "兰州大学",
+    "email": "haozihan@lzu.edu.cn"
+  }
+]
+license: "CC-BY-4.0"
+designated_model: true
+data_inputs: "中国疾控中心每周《全国急性呼吸道传染病哨点监测情况》中的门急诊流感样病例新冠阳性率，取 Hub target-data 的 wk inc covid prop ili（CN，周一）。"
+methods: "SIR 动力学 + 集合卡尔曼滤波同化全国周新冠阳性率，用近 4 周增速锚定传播率后做 8 步集合外推；23 个分位由 2023–2026 滚动回测的残差标定。"
+methods_long: "模型状态为 [S, I, R]，观测映射为 阳性率 = 100 × I / N，N 固定 1,000,000 仅作尺度参数，不代表真实人口。同化窗口 26 周，集合 1000 成员，初始状态协方差 0.2·diag(x0)，参数（β, γ）先验 Beta(2,2)，模式误差 Q=0.2I，观测误差 R=0.2y，参数做 logit、状态做 log(x+1) 变换，参数协方差用随机游走（a=0.9）膨胀。诊断发现 EnKF 对 β 的更新很弱（R_eff 长期≈1），自 v1.0.0 起改用增长率锚定：β = γ + clip(近 4 周对数增速, ±0.15) × 0.7，并在成员间加 N(0, 0.08) 扰动，再积分 8 周。23 个分位取预报中位数加上 2023–2026 年 87–88 个滚动起报期的残差经验分位，截断到 0–100 并保证单调。仅做全国（CN）单点预报，不考虑空间相关；预报覆盖 horizon -1 到 6。数据预处理：源数据 2026-11-29（周日）的报告周行按 ISO 周（报告周 49）归一到周一 2026-11-30。"
+ensemble_of_models: false
+ensemble_of_hub_models: false
