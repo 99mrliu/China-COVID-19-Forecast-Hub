@@ -37,3 +37,9 @@ jobs:
           packages: |
             any::hubValidations
             any::sessioninfo
+          # zoltr was archived from CRAN on 2026-12-18, but hubData (>= 2.1.0)
+          # still requires zoltr (>= 1.0.1), so dependency resolution fails
+          # without it. Install the last released version from the CRAN archive
+          # until hubData drops the dependency or zoltr returns to CRAN.
+          extra-packages: |
+            https://cran.r-project.org/src/contrib/Archive/zoltr/zoltr_1.0.2.tar.gz

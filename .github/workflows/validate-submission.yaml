@@ -38,3 +38,10 @@ jobs:
           # tasks.json) and allows corrections to previously submitted files.
           skip_submit_window_check: false
           file_modification_check: none
+          # zoltr was archived from CRAN on 2026-12-18, but hubData (>= 2.1.0),
+          # pulled in by hubValidations, still requires zoltr (>= 1.0.1). Without
+          # it, setup-r-dependencies fails to resolve and validation never runs.
+          # Install the last released version from the CRAN archive until hubData
+          # drops the dependency or zoltr returns to CRAN.
+          extra_packages: |
+            https://cran.r-project.org/src/contrib/Archive/zoltr/zoltr_1.0.2.tar.gz
