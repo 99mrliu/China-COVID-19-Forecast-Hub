@@ -45,3 +45,8 @@ jobs:
           packages: |
             any::hubValidations
             any::sessioninfo
+          # zoltr was archived from CRAN (2026-12-18) but is a hard Imports
+          # dependency of hubData, pulled in by hubValidations. Install it
+          # directly from GitHub so the warm cache build still resolves.
+          extra-packages: |
+            github::reichlab/zoltr
