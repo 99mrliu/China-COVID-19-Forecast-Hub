@@ -1,4 +1,9 @@
 target_end_date,target,location,observation
+<<<<<<< HEAD
+=======
+2026-12-07,wk inc covid prop ili,CN,0.4
+2026-11-30,wk inc covid prop ili,CN,0.6
+>>>>>>> main
 2026-11-29,wk inc covid prop ili,CN,0.6
 2026-11-23,wk inc covid prop ili,CN,0.5
 2026-11-16,wk inc covid prop ili,CN,0.9
@@ -208,6 +213,7 @@ target_end_date,target,location,observation
 2022-12-19,wk inc covid prop ili,CN,59.5
 2022-12-12,wk inc covid prop ili,CN,33.2
 2022-12-05,wk inc covid prop ili,CN,9.7
+<<<<<<< HEAD
 2026-10-26,wk inc flu prop ili,CN,12.4
 2026-10-19,wk inc flu prop ili,CN,11.8
 2026-10-12,wk inc flu prop ili,CN,12.1
@@ -227,6 +233,34 @@ target_end_date,target,location,observation
 2026-07-06,wk inc flu prop ili,CN,13.2
 2026-06-29,wk inc flu prop ili,CN,12
 2026-06-22,wk inc flu prop ili,CN,10.3
+=======
+2026-12-07,wk inc flu prop ili,CN,41.6
+2026-11-30,wk inc flu prop ili,CN,39.9
+2026-11-29,wk inc flu prop ili,CN,39.9
+2026-11-23,wk inc flu prop ili,CN,32.8
+2026-11-16,wk inc flu prop ili,CN,27.8
+2026-11-09,wk inc flu prop ili,CN,22.5
+2026-11-02,wk inc flu prop ili,CN,18.8
+2026-10-26,wk inc flu prop ili,CN,15.6
+2026-10-19,wk inc flu prop ili,CN,14.7
+2026-10-12,wk inc flu prop ili,CN,15.4
+2026-10-05,wk inc flu prop ili,CN,13.6
+2026-09-28,wk inc flu prop ili,CN,11.6
+2026-09-21,wk inc flu prop ili,CN,15.6
+2026-09-14,wk inc flu prop ili,CN,19
+2026-09-07,wk inc flu prop ili,CN,19.8
+2026-08-31,wk inc flu prop ili,CN,18.4
+2026-08-24,wk inc flu prop ili,CN,17.7
+2026-08-17,wk inc flu prop ili,CN,16.2
+2026-08-10,wk inc flu prop ili,CN,15.8
+2026-08-03,wk inc flu prop ili,CN,14.3
+2026-07-27,wk inc flu prop ili,CN,13.3
+2026-07-20,wk inc flu prop ili,CN,14.5
+2026-07-13,wk inc flu prop ili,CN,12.6
+2026-07-06,wk inc flu prop ili,CN,13.7
+2026-06-29,wk inc flu prop ili,CN,11.6
+2026-06-22,wk inc flu prop ili,CN,10.1
+>>>>>>> main
 2026-06-15,wk inc flu prop ili,CN,9.7
 2026-06-08,wk inc flu prop ili,CN,9.8
 2026-06-01,wk inc flu prop ili,CN,10.8
@@ -292,6 +326,7 @@ target_end_date,target,location,observation
 2025-04-07,wk inc flu prop ili,CN,2.4
 2025-03-31,wk inc flu prop ili,CN,2.9
 2025-03-24,wk inc flu prop ili,CN,3.5
+<<<<<<< HEAD
 2025-03-17,wk inc flu prop ili,CN,5
 2025-03-10,wk inc flu prop ili,CN,7.3
 2025-03-03,wk inc flu prop ili,CN,9.8
@@ -1092,6 +1127,27 @@ target_end_date,target,location,observation
 2009-09-28,wk inc flu prop ili,CN,28.7
 2009-09-21,wk inc flu prop ili,CN,37.7
 2009-09-07,wk inc flu prop ili,CN,31.6
+=======
+2025-03-17,wk inc flu prop ili,CN,5.4
+2025-03-10,wk inc flu prop ili,CN,6.7
+2025-03-03,wk inc flu prop ili,CN,9.7
+2025-02-24,wk inc flu prop ili,CN,15
+2025-02-17,wk inc flu prop ili,CN,17
+2025-02-10,wk inc flu prop ili,CN,20.2
+2025-02-03,wk inc flu prop ili,CN,24.9
+2025-01-27,wk inc flu prop ili,CN,23.4
+2025-01-20,wk inc flu prop ili,CN,30.3
+2025-01-13,wk inc flu prop ili,CN,32.2
+2025-01-06,wk inc flu prop ili,CN,35.9
+2024-12-30,wk inc flu prop ili,CN,35.5
+2024-12-23,wk inc flu prop ili,CN,30.2
+2024-12-16,wk inc flu prop ili,CN,23.1
+2024-12-09,wk inc flu prop ili,CN,16.5
+2024-12-02,wk inc flu prop ili,CN,10.8
+2024-11-25,wk inc flu prop ili,CN,7
+2024-11-18,wk inc flu prop ili,CN,5.5
+2024-11-11,wk inc flu prop ili,CN,3.7
+>>>>>>> main
 2026-11-01,mo inc dengue cases,CN,212
 2026-10-01,mo inc dengue cases,CN,431
 2026-09-01,mo inc dengue cases,CN,486
