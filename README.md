@@ -48,7 +48,7 @@ All pull requests are validated automatically via [GitHub Actions](.github/workf
 
 | Team | Models |
 |------|--------|
-| GZNL | NextWave, VincentAvg |
+| GZNL | Mantis, Mantis2 |
 | XMU_CTModelling | FNN, LSTM, XGBoost, GRU, TCN |
 | MUST | SEIRS |
 
