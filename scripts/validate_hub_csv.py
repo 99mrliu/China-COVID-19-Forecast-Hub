@@ -41,6 +41,9 @@ def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("csv", help="Forecast CSV to check")
     p.add_argument("--model-id", default="GZNL-Mantis")
+    p.add_argument("--target", default="wk inc covid prop ili",
+                   help="Expected Hub target (default COVID; flu trial: "
+                        "'wk inc flu prop ili')")
     args = p.parse_args()
 
     path = Path(args.csv)
@@ -87,8 +90,8 @@ def main() -> int:
     else:
         ref = None
 
-    if not (df["target"] == "wk inc covid prop ili").all():
-        errors.append("target is not 'wk inc covid prop ili' in every row")
+    if not (df["target"] == args.target).all():
+        errors.append(f"target is not '{args.target}' in every row")
     if not (df["location"] == "CN").all():
         errors.append("location is not CN in every row")
     if not (df["output_type"] == "quantile").all():
