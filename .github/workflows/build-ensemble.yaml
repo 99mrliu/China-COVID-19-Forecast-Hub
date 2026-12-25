@@ -8,11 +8,11 @@ on:
   workflow_dispatch:
     inputs:
       reference_date:
-        description: "Round to build (YYYY-MM-DD). Defaults to the latest configured round."
+        description: "Round to build (YYYY-MM-DD). Defaults to the latest weekly round whose window has closed."
         required: false
         type: string
       all_rounds:
-        description: "Rebuild every configured round instead of a single one"
+        description: "Rebuild every configured weekly round. Historical backfill; not the Thursday default."
         required: false
         type: boolean
         default: false
