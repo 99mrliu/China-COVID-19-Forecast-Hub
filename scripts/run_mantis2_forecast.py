@@ -123,6 +123,12 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--output", required=True, help="Output Hub CSV path")
     p.add_argument("--summary", default=None, help="Optional run-summary JSON path")
     p.add_argument("--mode", choices=["mantis2", "dummy"], default="mantis2")
+    p.add_argument("--target", default=TARGET,
+                   help="Hub target to forecast (default: COVID positivity; "
+                        "use 'wk inc flu prop ili' for flu)")
+    p.add_argument("--model-abbr", default=MODEL_ABBR,
+                   help="Model abbreviation for summary model_id "
+                        "(default Mantis2; flu trial uses Mantis2Flu)")
     p.add_argument("--as-of-date", default=None,
                    help="Backtest only: pretend data ends on this date "
                         "(YYYY-MM-DD, a Monday in the series). The input "
@@ -142,9 +148,9 @@ def _snap_to_monday(d: date) -> date:
     return d - timedelta(days=wd) if wd <= 3 else d + timedelta(days=7 - wd)
 
 
-def load_covid_series(path: str) -> pd.DataFrame:
+def load_series(path: str, target: str) -> pd.DataFrame:
     df = pd.read_csv(path, parse_dates=["target_end_date"])
-    g = df[df["target"] == TARGET].copy()
+    g = df[df["target"] == target].copy()
     snapped = g["target_end_date"].dt.date.map(_snap_to_monday)
     off_grid = [(str(a.date()), str(b)) for a, b in
                 zip(g["target_end_date"], snapped) if a.date() != b]
@@ -156,14 +162,14 @@ def load_covid_series(path: str) -> pd.DataFrame:
         "target_end_date", keep="last")
     if len(g) < 8:
         raise ValueError(
-            f"COVID series has only {len(g)} weeks, Mantis 2 needs at least 8"
+            f"Series {target} has only {len(g)} weeks, Mantis 2 needs at least 8"
         )
     # Weekly continuity check (Mondays, 7 days apart).
     dates = g["target_end_date"].dt.date.tolist()
     gaps = [(dates[i + 1] - dates[i]).days for i in range(len(dates) - 1)]
     bad = [d for d in gaps if d != 7]
     if bad:
-        print(f"WARNING: {len(bad)} non-7-day gaps in COVID series: {sorted(set(bad))}",
+        print(f"WARNING: {len(bad)} non-7-day gaps in series: {sorted(set(bad))}",
               file=sys.stderr)
     return g
 
@@ -212,7 +218,7 @@ def main() -> int:
     if ref.weekday() != 0:
         raise ValueError(f"reference_date {ref} is not a Monday")
 
-    series_df = load_covid_series(args.target_data)
+    series_df = load_series(args.target_data, args.target)
     if args.as_of_date:
         cutoff = date.fromisoformat(args.as_of_date)
         series_df = series_df[series_df["target_end_date"].dt.date <= cutoff]
@@ -226,7 +232,7 @@ def main() -> int:
     values = window["observation"].to_numpy(dtype=float)
     last_date: date = window["target_end_date"].dt.date.iloc[-1]
 
-    print(f"COVID series: {len(series_df)} weeks, "
+    print(f"Series {args.target}: {len(series_df)} weeks, "
           f"{series_df['target_end_date'].min().date()} -> {last_date}")
     print(f"Input window: last {len(values)} weeks ending {last_date}, "
           f"last values {values[-5:].tolist()}")
@@ -254,7 +260,7 @@ def main() -> int:
         for qi, q in enumerate(HUB_QUANTILES):
             rows.append({
                 "reference_date": ref.isoformat(),
-                "target": TARGET,
+                "target": args.target,
                 "horizon": int(horizon),
                 "target_end_date": target_end.isoformat(),
                 "location": LOCATION,
@@ -284,7 +290,8 @@ def main() -> int:
 
     if args.summary:
         summary = {
-            "model_id": MODEL_ID,
+            "model_id": f"{TEAM_ABBR}-{args.model_abbr}",
+            "target": args.target,
             "mode": args.mode,
             "reference_date": ref.isoformat(),
             "last_observed_date": last_date.isoformat(),
