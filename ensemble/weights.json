@@ -2,11 +2,8 @@
     "method": "weighted_mean",
     "default_weight": 1.0,
     "min_models": 2,
-    "weights": {
-        "LZU-FluENKF": 0.0
-    },
+    "weights": {},
     "notes": [
-        "Temporarily exclude LZU-FluENKF pending review. Remove its override to restore the default weight.",
         "method: 'weighted_mean' averages the value at each quantile level across models",
         "  (a weighted Vincent average). This is the same aggregation hubEnsembles",
         "  performs by default and preserves the monotonicity of each input's quantiles.",
