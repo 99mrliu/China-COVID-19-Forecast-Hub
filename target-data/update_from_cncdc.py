@@ -28,6 +28,16 @@ cn_cdc_dashboard scripts/sync-notifiable.mjs does: an existing
 extract also contains monthly notifiable influenza case counts. Those
 are not `wk inc flu prop ili` (CNIC national ILI-specimen positivity)
 and are not imported, and this hub has no monthly flu target.
+
+Submission windows are per round. Round 0 keeps the weekly window
+(previous Friday through Wednesday) and lists only Mondays, on both the
+weekly task and a dengue task: hubAdmin requires those lists to match,
+and the dashboard reads round 0. Round 1 is dengue on month-starts that
+are not Mondays. That window opens 14 days before the 1st and closes on
+the 4th, before the monthly notifiable report (earliest observed
+publication is the 5th). A 1st that is also a Monday stays on round 0,
+so that date cannot accept a weekly file on Thursday. This script keeps
+an existing submissions_due and does not delete round 1.
 """
 
 from __future__ import annotations
@@ -35,20 +45,24 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import re
 import sys
 import urllib.request
 from datetime import datetime, timedelta
 from pathlib import Path
 
-CNCDC_BASE = (
-    "https://raw.githubusercontent.com/dailypartita/cn_cdc_dashboard/main/data/"
-)
-COVID_URL = CNCDC_BASE + "cncdc_surveillance_covid19.csv"
-CNIC_URL = CNCDC_BASE + "cnic_influenza_weekly.csv"
-NOTIFIABLE_URL = CNCDC_BASE + "notifiable_all.csv"
-# Compiled national monthly history. Official syncs merge this file in
-# writeOutputs and never overwrite a (month, disease) the crawl returned.
-BACKFILL_URL = CNCDC_BASE + "backfill/notifiable-flu-dengue.csv"
+CNCDC_REPO = "dailypartita/cn_cdc_dashboard"
+
+
+def cncdc_data_url(ref: str, filename: str) -> str:
+    """Raw URL for a cn_cdc_dashboard data file at an exact git ref.
+
+    A commit SHA is immutable, so the raw CDN cannot answer with a stale
+    copy of main the way it can for a few minutes after a new commit.
+    """
+    if not re.fullmatch(r"[A-Za-z0-9._/-]{1,80}", ref) or ".." in ref:
+        raise ValueError(f"invalid cn_cdc_dashboard ref: {ref}")
+    return f"https://raw.githubusercontent.com/{CNCDC_REPO}/{ref}/data/{filename}"
 LOCAL_DATA_DIR = Path("/data/ykx/hubverse_proj/00-cn_cdc_dashboard/data")
 DENGUE_DISEASE = "登革热"
 # Monthly notifiable influenza counts in the backfill extract. This hub's
@@ -75,6 +89,15 @@ QUANTILE_LEVELS = [
 DENGUE_HORIZONS = [-1, 0, 1, 2, 3]
 DENGUE_FIRST_REFERENCE = "2024-01-01"
 DENGUE_LAST_REFERENCE = "2027-10-01"
+# Weekly: previous Friday 00:00 through Wednesday 23:59:59. Thursday is
+# when the previous week's surveillance report is public.
+WEEKLY_DUE_START = -3
+WEEKLY_DUE_END = 2
+# Dengue month-starts that are not Mondays. end +3 is the 4th, the day
+# before every notifiable report in the 2024-01..2026-10 sample. start
+# -14 opens after that previous month's report is usually already out.
+DENGUE_DUE_START = -14
+DENGUE_DUE_END = 3
 
 ROOT = Path(__file__).resolve().parent
 TIME_SERIES_PATH = ROOT / "time-series.csv"
@@ -439,7 +462,7 @@ def make_quantile_output_type(value_type: str) -> dict[str, object]:
 
 
 def make_dengue_model_task() -> dict[str, object]:
-    """Dengue model_tasks entry (monthly cadence) for the shared round."""
+    """Dengue model_tasks entry. Reference dates are split across rounds later."""
     reference_dates = month_starts(DENGUE_FIRST_REFERENCE, DENGUE_LAST_REFERENCE)
     first_end = add_months(DENGUE_FIRST_REFERENCE, min(DENGUE_HORIZONS))
     last_end = add_months(DENGUE_LAST_REFERENCE, max(DENGUE_HORIZONS))
@@ -480,6 +503,49 @@ def merge_optional_dates(task_ids: dict[str, object], key: str,
     return False
 
 
+def is_monday(date: str) -> bool:
+    return datetime.strptime(date, "%Y-%m-%d").weekday() == 0
+
+
+def clone(value):
+    return json.loads(json.dumps(value))
+
+
+def find_task(model_tasks: list, target: str):
+    for task in model_tasks:
+        targets = task["task_ids"]["target"]["optional"] or []
+        if target in targets:
+            return task
+    return None
+
+
+def replace_optional(task_ids: dict[str, object], key: str,
+                     dates: list[str]) -> bool:
+    dates = sorted(set(dates))
+    if task_ids[key]["optional"] != dates:
+        task_ids[key]["optional"] = dates
+        return True
+    return False
+
+
+def ensure_relative_window(round_obj: dict, start: int, end: int) -> bool:
+    """Keep a window that is already set. Fill one in only when it is missing."""
+    due = round_obj.get("submissions_due")
+    if (
+        isinstance(due, dict)
+        and due.get("relative_to") == "reference_date"
+        and type(due.get("start")) is int
+        and type(due.get("end")) is int
+    ):
+        return False
+    round_obj["submissions_due"] = {
+        "relative_to": "reference_date",
+        "start": start,
+        "end": end,
+    }
+    return True
+
+
 def update_tasks_json(weekly_dates: list[str],
                       monthly_dates: list[str],
                       monthly_target_end_dates: list[str] | None = None,
@@ -488,7 +554,7 @@ def update_tasks_json(weekly_dates: list[str],
     rounds = tasks["rounds"]
     changed = False
 
-    # Round 1 (weekly): covid + flu share task ids.
+    # Round 0 (weekly): covid + flu share task ids. Mondays only.
     weekly_task = rounds[0]["model_tasks"][0]
     if merge_dates(weekly_task["task_ids"], weekly_dates):
         changed = True
@@ -509,30 +575,35 @@ def update_tasks_json(weekly_dates: list[str],
         metadata[flu_index] = desired_flu
         changed = True
 
-    # Single round holds all targets: dengue (monthly) is a separate
-    # model_tasks block inside round 0 so dashboard tools keyed to
-    # rounds_idx 0 (e.g. predtimechart) can see every target.
-    if len(rounds) > 1:
-        del rounds[1:]
+    # Round 0 keeps dengue so dashboard tools keyed to rounds_idx 0 still
+    # see the target. Its reference dates stay Mondays only, matching the
+    # weekly task. Round 1 holds the other dengue month-starts and the
+    # longer window. Do not delete that round: the next sync must not
+    # collapse the two windows back into one.
+    if len(rounds) > 2:
+        del rounds[2:]
         changed = True
     model_tasks = rounds[0]["model_tasks"]
-    dengue_task = None
-    for task in model_tasks:
-        if TARGET_DENGUE in (task["task_ids"]["target"]["optional"] or []):
-            dengue_task = task
-            break
+    dengue_task = find_task(model_tasks, TARGET_DENGUE)
+    if dengue_task is None and len(rounds) > 1:
+        found = find_task(rounds[1]["model_tasks"], TARGET_DENGUE)
+        if found is not None:
+            dengue_task = clone(found)
+            model_tasks.append(dengue_task)
+            changed = True
     if dengue_task is None:
         dengue_task = make_dengue_model_task()
         model_tasks.append(dengue_task)
         changed = True
-    if merge_dates(dengue_task["task_ids"], monthly_dates):
-        changed = True
     # hubValidations target_tbl_values requires every observed dengue
     # target_end_date, including 2004–2023 history, to be listed here.
-    # Those months are not submission rounds: leave reference_date alone
-    # so they are not unioned into the weekly round ids.
+    # Those months are not submission rounds.
     if monthly_target_end_dates and merge_optional_dates(
         dengue_task["task_ids"], "target_end_date", monthly_target_end_dates
+    ):
+        changed = True
+    if monthly_dates and merge_optional_dates(
+        dengue_task["task_ids"], "target_end_date", monthly_dates
     ):
         changed = True
     # Observed CNIC Mondays, including weeks before the old submission
@@ -542,22 +613,30 @@ def update_tasks_json(weekly_dates: list[str],
     ):
         changed = True
     # Historical flu weeks are submission rounds. Fill every Monday from
-    # 2009-09-07 through the current end of the round list. The list is
-    # copied onto the dengue task below; dengue month-starts are not added
-    # here, and they are not added to the weekly target_end_date list.
+    # 2009-09-07 through the current end of the round list, and through
+    # any Monday that is also a dengue month-start.
     ref_end = max(weekly_task["task_ids"]["reference_date"]["optional"])
-    if merge_optional_dates(
-        weekly_task["task_ids"],
-        "reference_date",
-        monday_sequence(FLU_FIRST_MONDAY, ref_end),
-    ):
-        changed = True
+    month_end = DENGUE_LAST_REFERENCE
+    future_months = [d for d in monthly_dates if d >= DENGUE_FIRST_REFERENCE]
+    if future_months:
+        month_end = max(month_end, max(future_months))
+    month_refs = month_starts(DENGUE_FIRST_REFERENCE, month_end)
+    monday_months = [d for d in month_refs if is_monday(d)]
+    if monday_months:
+        ref_end = max(ref_end, max(monday_months))
+    mondays = monday_sequence(FLU_FIRST_MONDAY, ref_end)
     ted_end = max(weekly_task["task_ids"]["target_end_date"]["optional"])
     if merge_optional_dates(
         weekly_task["task_ids"],
         "target_end_date",
         monday_sequence(FLU_FIRST_MONDAY, ted_end),
     ):
+        changed = True
+    weekly_ends = [
+        date for date in weekly_task["task_ids"]["target_end_date"]["optional"]
+        if is_monday(date) or not date.endswith("-01")
+    ]
+    if replace_optional(weekly_task["task_ids"], "target_end_date", weekly_ends):
         changed = True
     # Oracle lookback uses horizons down to -5. Keep every integer from
     # that floor through each task's current maximum.
@@ -570,17 +649,59 @@ def update_tasks_json(weekly_dates: list[str],
         ):
             changed = True
 
-    # hubAdmin's validate_round_ids_consistent requires the round_id variable
-    # task_id to be identical across model_tasks when round_id_from_variable
-    # is true, so keep the reference_date optional values unified.
-    union = sorted(
-        set(weekly_task["task_ids"]["reference_date"]["optional"])
-        | set(dengue_task["task_ids"]["reference_date"]["optional"])
-    )
+    # hubAdmin's validate_round_ids_consistent requires the round_id
+    # variable to be identical across model_tasks inside one round.
+    # Both round-0 tasks therefore list the same Mondays. Non-Monday
+    # month-starts go to round 1, where the longer window applies.
     for task in (weekly_task, dengue_task):
-        if task["task_ids"]["reference_date"]["optional"] != union:
-            task["task_ids"]["reference_date"]["optional"] = union
+        if replace_optional(task["task_ids"], "reference_date", mondays):
             changed = True
+
+    other_months = [d for d in month_refs if not is_monday(d)]
+    if len(rounds) == 1:
+        rounds.append({
+            "round_id_from_variable": True,
+            "round_id": "reference_date",
+            "model_tasks": [clone(dengue_task)],
+            "submissions_due": {
+                "relative_to": "reference_date",
+                "start": DENGUE_DUE_START,
+                "end": DENGUE_DUE_END,
+            },
+        })
+        changed = True
+    dengue_round = rounds[1]
+    if (
+        dengue_round.get("round_id_from_variable") is not True
+        or dengue_round.get("round_id") != "reference_date"
+    ):
+        dengue_round["round_id_from_variable"] = True
+        dengue_round["round_id"] = "reference_date"
+        changed = True
+    dengue_only = find_task(dengue_round["model_tasks"], TARGET_DENGUE)
+    if dengue_only is None:
+        dengue_round["model_tasks"] = [clone(dengue_task)]
+        dengue_only = dengue_round["model_tasks"][0]
+        changed = True
+    elif dengue_round["model_tasks"] != [dengue_only]:
+        dengue_round["model_tasks"] = [dengue_only]
+        changed = True
+    for key, value in dengue_task["task_ids"].items():
+        if key == "reference_date":
+            continue
+        if dengue_only["task_ids"].get(key) != value:
+            dengue_only["task_ids"][key] = clone(value)
+            changed = True
+    for key in ("output_type", "target_metadata"):
+        if dengue_only.get(key) != dengue_task[key]:
+            dengue_only[key] = clone(dengue_task[key])
+            changed = True
+    if replace_optional(dengue_only["task_ids"], "reference_date", other_months):
+        changed = True
+    if ensure_relative_window(rounds[0], WEEKLY_DUE_START, WEEKLY_DUE_END):
+        changed = True
+    if ensure_relative_window(dengue_round, DENGUE_DUE_START, DENGUE_DUE_END):
+        changed = True
 
     if changed:
         TASKS_PATH.write_text(
@@ -599,14 +720,24 @@ def write_csv(path: Path, rows: list[dict[str, str]], fieldnames: list[str]) -> 
 
 def update_hub_target_data(args: argparse.Namespace) -> dict[str, object]:
     """Regenerate Hub target-data (+ tasks.json dates) from cncdc CSVs."""
+    ref = args.cncdc_ref or "main"
+    # Compiled national monthly history. Official syncs merge this file in
+    # writeOutputs and never overwrite a (month, disease) the crawl returned.
     covid_rows, covid_src = local_or_github(
-        "cncdc_surveillance_covid19.csv", COVID_URL, args.csv, args.from_github)
+        "cncdc_surveillance_covid19.csv",
+        cncdc_data_url(ref, "cncdc_surveillance_covid19.csv"),
+        args.csv, args.from_github)
     cnic_rows, cnic_src = local_or_github(
-        "cnic_influenza_weekly.csv", CNIC_URL, args.cnic_csv, args.from_github)
+        "cnic_influenza_weekly.csv",
+        cncdc_data_url(ref, "cnic_influenza_weekly.csv"),
+        args.cnic_csv, args.from_github)
     notifiable_rows, notifiable_src = local_or_github(
-        "notifiable_all.csv", NOTIFIABLE_URL, args.notifiable_csv, args.from_github)
+        "notifiable_all.csv",
+        cncdc_data_url(ref, "notifiable_all.csv"),
+        args.notifiable_csv, args.from_github)
     backfill_rows, backfill_src = local_or_github(
-        "backfill/notifiable-flu-dengue.csv", BACKFILL_URL,
+        "backfill/notifiable-flu-dengue.csv",
+        cncdc_data_url(ref, "backfill/notifiable-flu-dengue.csv"),
         args.backfill_csv, args.from_github)
 
     covid_series = build_weekly_series(
@@ -638,16 +769,13 @@ def update_hub_target_data(args: argparse.Namespace) -> dict[str, object]:
         time_series,
         ["target_end_date", "target", "location", "observation"],
     )
-    # COVID weeks extend the shared submission rounds. Monday rounds from
-    # the first CNIC week through the current end of that list are filled
-    # in update_tasks_json.
+    # COVID weeks extend the Monday rounds. Non-Monday dengue month-starts
+    # are filled into round 1 and are not added to the weekly reference list.
     weekly_dates = sorted({row["target_end_date"] for row in covid_series})
     flu_dates = sorted({row["target_end_date"] for row in flu_series})
     monthly_dates = sorted({row["target_end_date"] for row in dengue_series})
-    # Months before the configured dengue submission window are observed
-    # history, not new forecast rounds. They are valid target_end_dates
-    # (see monthly_target_end_dates) but must not be merged into
-    # reference_date, which is unioned across the weekly task as well.
+    # Months before 2024-01-01 are observed history, not forecast rounds.
+    # They stay valid target_end_dates but must not become reference dates.
     task_monthly_dates = [
         date for date in monthly_dates if date >= DENGUE_FIRST_REFERENCE
     ]
@@ -657,15 +785,18 @@ def update_hub_target_data(args: argparse.Namespace) -> dict[str, object]:
         monthly_target_end_dates=monthly_dates,
         flu_target_end_dates=flu_dates,
     )
-    # Dengue history before the submission window stays in the time series.
-    # Those months are not weekly rounds, so oracle rows keyed by them are
+    # Dengue history before 2024-01-01 stays in the time series. Those
+    # months are not forecast rounds, so oracle rows keyed by them are
     # omitted. Flu weeks inside a gap can sit more than 5 steps back; those
     # horizons are omitted in build_oracle rather than filled in.
-    allowed_refs = set(
-        json.loads(TASKS_PATH.read_text(encoding="utf-8"))["rounds"][0][
-            "model_tasks"
-        ][0]["task_ids"]["reference_date"]["optional"]
-    )
+    # Every round contributes reference dates, so a non-Monday dengue
+    # month in round 1 is kept.
+    allowed_refs: set[str] = set()
+    for rnd in json.loads(TASKS_PATH.read_text(encoding="utf-8"))["rounds"]:
+        for task in rnd["model_tasks"]:
+            allowed_refs.update(
+                task["task_ids"]["reference_date"]["optional"] or []
+            )
     oracle_before = len(oracle)
     oracle = [row for row in oracle if row["reference_date"] in allowed_refs]
     oracle_dropped = oracle_before - len(oracle)
@@ -733,6 +864,12 @@ def main() -> int:
         "--from-github",
         action="store_true",
         help="Force fetch from GitHub raw instead of local CSVs",
+    )
+    parser.add_argument(
+        "--cncdc-ref",
+        default="main",
+        help="cn_cdc_dashboard git ref to read with --from-github "
+             "(commit SHA or branch). A SHA avoids a stale raw CDN copy of main.",
     )
     args = parser.parse_args()
 

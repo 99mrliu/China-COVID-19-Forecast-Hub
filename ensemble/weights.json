@@ -19,5 +19,5 @@
         "model's WIS on a recent evaluation window (see 02-Dashboard/predevals-config.yml",
         "for the evaluation sets) and record the window used in 'weights_updated'."
     ],
-    "weights_updated": null
+    "weights_updated": "2026-12-30"
 }

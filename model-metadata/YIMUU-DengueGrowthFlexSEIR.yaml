@@ -1,0 +1,15 @@
+team_name: "Yimuu"
+team_abbr: "YIMUU"
+model_name: "Dengue Growth-Rate and Flex-SEIR Hybrid Model"
+model_abbr: "DengueGrowthFlexSEIR"
+model_contributors:
+  - name: "Yimuu"
+    affiliation: "Independent"
+    email: "yimoo12138@gmail.com"
+license: "CC-BY-4.0"
+designated_model: false
+data_inputs: "Monthly national dengue case counts (China CDC notifiable-disease reports, provided in this hub's target-data/time-series.csv; target mo inc dengue cases, location CN; last observation 2026-11-01). No external or exogenous data are used."
+methods: "Probabilistic growth-rate (AR(1) log-growth) and Flex-SEIR hybrid model with a trend phase selector on monthly national dengue counts; 23 hub quantiles from the predictive sample."
+methods_long: "The target is the monthly national dengue case count (mo inc dengue cases, location CN, 0-1000000 on the natural scale), taken only from this hub's target-data/time-series.csv through 2026-11-01. No climate, vector, mobility, or other exogenous covariates are used. The series is modeled on the log1p scale with an AR(1) growth-rate model (mean model ar1, regime-dependent persistence phi, momentum damping, low-activity shrinkage, anchor window 0 and smooth window 1 month) fitted around a flexible SEIR posterior with a negative-binomial likelihood (posterior max_iter 20, 30 samples). SEIR is fused into the growth path in log space with a weight estimated from rolling hindcast skill; in the 22-origin rolling evaluation the mechanism gate was closed in 22/22 origins (SEIR weight 0). A phase selector classifies the cutoff trend from the log1p slope over the last three reporting months (threshold 0.2); when the trend is falling it recenters the predictive distribution on a classic SEIR point forecast while preserving the existing relative width. In the 22-origin rolling evaluation (2024-12 through 2026-09, targets 2025-01 through 2026-10, h=1-3), the phase selector reaches point MAE 340.2 versus MAE 374.4, RMSE 459.7, bias -147.7, cumulative MAPE 54.5%, WIS80 2833.8 and 80% interval coverage 0.909 for the non-selector model; persistence has MAE 656.2, Mantis 2 445.7 and classic SEIR 554.6. The phase selector's intervals were not separately validated (the log shift preserves the existing relative width), so WIS/coverage for the phase selector are not claimed. At cutoff 2026-11-01 the three-month log1p slope is about -0.456, so the falling branch (classic SEIR) is selected. The forecast for reference_date 2027-01-01 uses 5 future monthly steps from cutoff 2026-11-01 (target months 2026-12-01 through 2027-04-01, horizons -1 to 3). The 23 submitted quantiles are empirical quantiles of the full Monte Carlo predictive sample (posterior paths with negative-binomial observation noise), clipped at zero and rounded to integer case counts, so the quantile vector is coherent and non-decreasing."
+ensemble_of_models: false
+ensemble_of_hub_models: false
