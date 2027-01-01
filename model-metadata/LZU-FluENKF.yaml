@@ -1,0 +1,19 @@
+team_name: "兰州大学"
+team_abbr: "LZU"
+model_name: "流感阳性率集合卡尔曼滤波预报"
+model_abbr: "FluENKF"
+model_version: "v2.0.0"
+model_contributors: [
+  {
+    "name": "郝子涵",
+    "affiliation": "兰州大学",
+    "email": "haozihan@lzu.edu.cn"
+  }
+]
+license: "CC-BY-4.0"
+designated_model: true
+data_inputs: "中国国家流感中心（CNIC）《流感监测周报》公布的全国 ILI 标本实验室阳性率周序列，对应 Hub target-data 的 wk inc flu prop ili（CN，周一）；不使用其它外部数据。"
+methods: "SIR 动力学 + 集合卡尔曼滤波同化全国周阳性率；观测映射 阳性率比例 = κ × I/N（κ=2.5，由 2025–2026 滚动回测误差最小化标定），每个分析步闭合 S+I+R=N；用近 4 周增速锚定传播率 β=(γ+r)/(S/N) 后做 8 步集合外推；23 个分位由 2023–2026 滚动回测的残差标定。"
+methods_long: "模型状态为 [S, I, R]，观测映射为 阳性率(比例) = κ × I/N，κ=2.5（v1.0.0 为 100）；N=1,000,000 仅作尺度参数，不代表真实人口。为了让 SIR 在现实阳性率范围内出现易感者耗竭和回落，v2.0.0 将 κ 由 100 改为 2.5（48 个滚动起报期、384 条预测的 MAE 由 3.76pp 降至 2.88pp），并在每个 EnKF 分析步之后投影回 S=N−I−R 的闭合状态。同化窗口 26 周，集合 1000 成员，初始状态协方差 0.2·diag(x0)，参数（β, γ）先验 Beta(2,2)，模式误差 Q=0.2I，观测误差 R=0.2y，参数做 logit、状态做 log(x+1) 变换，参数协方差用随机游走（a=0.9）膨胀。增长率锚定：β_i = (γ_i + r_i)/(S_i/N)，其中 r_i ~ N(clip(近4周对数增速, ±0.15)×0.7, 0.08)，再积分 8 周。23 个分位取预报中位数加上 2023-07-03 至 2026-10-19（87 个滚动起报期）的残差经验分位，截断到 0–100 并保证单调。仅做全国（CN）单点预报，不考虑空间相关；预报覆盖 horizon -1 到 6。"
+ensemble_of_models: false
+ensemble_of_hub_models: false

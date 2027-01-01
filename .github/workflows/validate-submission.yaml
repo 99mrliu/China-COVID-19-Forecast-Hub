@@ -38,3 +38,16 @@ jobs:
           # tasks.json) and allows corrections to previously submitted files.
           skip_submit_window_check: false
           file_modification_check: none
+          # zoltr was archived from CRAN on 2026-12-18, but hubData (>= 2.1.0),
+          # pulled in by hubValidations, still requires zoltr (>= 1.0.1), so pak
+          # can't solve the dependency set without installing it from somewhere.
+          # Two fallbacks:
+          #   * extra_repositories: the Posit snapshot from 2026-12-17 still
+          #     serves zoltr 1.0.2.
+          #   * extra_packages: install zoltr directly from GitHub so the
+          #     validation doesn't depend on any CRAN snapshot at all.
+          extra_repositories: |
+            https://hubverse-org.r-universe.dev
+            https://packagemanager.posit.co/cran/2026-12-17
+          extra_packages: |
+            github::reichlab/zoltr
